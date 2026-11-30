@@ -493,14 +493,14 @@ function openBibWindow(key) {
               <option value="h">Time (hours)</option>
             </select>
             <label>Mode</label>
-            <select id="selMode" title="Annotation mode. Keyboard: 0 Navigate, 1 Add R, 2 Add P, 3 Add T, 4 Add U, 5 Add Q, 6 Add S, 7 Remove nearest.">
+            <select id="selMode" title="Annotation mode. Keyboard follows the ECG waveform order: 0 Navigate, 1 Add P, 2 Add Q, 3 Add R, 4 Add S, 5 Add T, 6 Add U, 7 Remove nearest.">
               <option value="nav">Navigate [0]</option>
-              <option value="addR">Add R (Normal) [1]</option>
-              <option value="addP">Add P [2]</option>
-              <option value="addT">Add T [3]</option>
-              <option value="addU">Add U [4]</option>
-              <option value="addQ">Add Q [5]</option>
-              <option value="addS">Add S [6]</option>
+              <option value="addP">Add P [1]</option>
+              <option value="addQ">Add Q [2]</option>
+              <option value="addR">Add R (Normal) [3]</option>
+              <option value="addS">Add S [4]</option>
+              <option value="addT">Add T [5]</option>
+              <option value="addU">Add U [6]</option>
               <option value="del">Remove nearest [7]</option>
             </select>
             <button id="btnRemoveLast" class="btn warn">↶ Remove Last</button>
@@ -518,7 +518,7 @@ function openBibWindow(key) {
             </label>
           </div>
           <div class="row" style="margin-bottom:8px;font-size:11px;color:var(--muted)">
-            Shortcuts: <b>0</b> Navigate · <b>1</b> R · <b>2</b> P · <b>3</b> T · <b>4</b> U · <b>5</b> Q · <b>6</b> S · <b>7</b> Remove nearest · <b>Ctrl+Z</b> undo · <b>Ctrl+Y</b> redo
+            Shortcuts: <b>0</b> Navigate · <b>1</b> P · <b>2</b> Q · <b>3</b> R · <b>4</b> S · <b>5</b> T · <b>6</b> U · <b>7</b> Remove nearest · <b>Ctrl+Z</b> undo · <b>Ctrl+Y</b> redo
           </div>
           <div class="row" style="margin-bottom:8px;padding:8px;background:#f9fafb;border-radius:8px">
             <div style="font-size:12px;color:#6b7280;margin-right:8px">Quick Classify R-peak:</div>
@@ -1158,6 +1158,56 @@ function openBibWindow(key) {
   
   function getRBeatName(type) {
     return R_BEAT_NAMES[type] || type;
+  }
+
+  // ======== Beat-type letters inside R-peak markers ========
+  // The WFDB beat code is drawn inside its own marker, so an arrhythmia can be
+  // read straight off the trace without hovering. The fill color is unchanged:
+  // the glyph sits on top of the existing beat-type color.
+  //
+  // Normal beats deliberately stay a plain dot. They are the overwhelming
+  // majority on most records, so lettering them would bury the abnormal beats
+  // in a wall of 'N' and overlap into a smear when zoomed out; leaving them
+  // bare keeps the lettered set sparse and makes the abnormal beats the thing
+  // that draws the eye. To letter every beat instead, empty this set.
+  const R_LETTER_SKIP_TYPES = new Set(['N']);
+  const R_LETTER_MARKER_SIZE = 15;    // a 9 px glyph needs ~15 px of circle
+  const R_LETTER_FONT_SIZE = 9;
+  const R_MARKER_SIZE_PLAIN = 8;      // unchanged size for unlettered beats
+
+  // Chooses a near-black or white glyph by WCAG relative luminance, so the
+  // letter stays legible on the light beat colors (amber, emerald, gray) as
+  // well as the dark ones (ventricular red, violet, indigo). A single color
+  // cannot do both: white on emerald is about 2.6:1, near-black on it is 6.6:1.
+  // The 0.21 threshold is the crossover luminance where contrast against
+  // #111827 overtakes contrast against #ffffff.
+  function _rLetterTextColor(hex){
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || ''));
+    if(!m) return '#ffffff';
+    const n = parseInt(m[1], 16);
+    const lin = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v=>{
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    const L = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+    return L > 0.21 ? '#111827' : '#ffffff';
+  }
+
+  // Plotly trace properties for one beat-type group of R-peaks. Shared by the
+  // live chart and the report/popup trace builder so the two cannot drift.
+  function rBeatMarkerProps(beatType, count){
+    const color = getRBeatColor(beatType);
+    if(R_LETTER_SKIP_TYPES.has(beatType)){
+      return { mode:'markers', marker:{color:color, size:R_MARKER_SIZE_PLAIN} };
+    }
+    return {
+      mode: 'markers+text',
+      marker: {color:color, size:R_LETTER_MARKER_SIZE},
+      text: new Array(count).fill(beatType),
+      textposition: 'middle center',
+      textfont: {size:R_LETTER_FONT_SIZE, color:_rLetterTextColor(color),
+                 family:'Helvetica, Arial, sans-serif'}
+    };
   }
   
   // State for classification
@@ -4078,15 +4128,13 @@ if(btnRRRemove){
           if(validPeaks.length){
             const validYvals = validPeaks.map(p=>sig[p]).filter(y=>isFinite(y));
             if(validYvals.length === validPeaks.length){
-              traces.push({
+              traces.push(Object.assign({
                 x:idxArrToDisplayX(validPeaks),
                 y:validYvals,
                 type:'scatter',
-                mode:'markers',
                 name:`R-${beatType}`,
-                marker:{color:getRBeatColor(beatType), size:8},
                 hovertext: validPeaks.map(p=>`R-peak [${beatType}] @ ${p}`)
-              });
+              }, rBeatMarkerProps(beatType, validPeaks.length)));
             }
           }
         }
@@ -4180,16 +4228,14 @@ if(btnRRRemove){
           if(validPeaks.length){
             const validYvals = validPeaks.map(p=>sig[p]).filter(y=>isFinite(y));
             if(validYvals.length === validPeaks.length){
-              traces.push({
+              traces.push(Object.assign({
                 x:idxArrToDisplayX(validPeaks), 
                 y:validYvals, 
                 type:'scatter', 
-                mode:'markers', 
                 name:`R-${beatType}`, 
-                marker:{color:getRBeatColor(beatType), size:8},
                 hovertext: validPeaks.map(p=>`R-peak [${beatType}] @ ${p}`),
                 hoverinfo: peakHoverInfo()
-              });
+              }, rBeatMarkerProps(beatType, validPeaks.length)));
             }
           }
         }
@@ -4827,14 +4873,17 @@ if(btnRRRemove){
   // Ctrl+Z (Cmd+Z on macOS) undoes, Ctrl+Y or Ctrl+Shift+Z redoes, using the
   // same stacks as the buttons above. The number keys switch the Mode selector
   // so the annotation type can be changed without leaving the plot.
+  // Digits follow the ECG waveform order, the order Einthoven named the
+  // deflections, so the key is the position of the wave in the cardiac cycle:
+  // 1 P, 2 Q, 3 R, 4 S, 5 T, 6 U. Navigate and Remove nearest keep 0 and 7.
   const MODE_SHORTCUTS = {
     '0': 'nav',
-    '1': 'addR',
-    '2': 'addP',
-    '3': 'addT',
-    '4': 'addU',
-    '5': 'addQ',
-    '6': 'addS',
+    '1': 'addP',
+    '2': 'addQ',
+    '3': 'addR',
+    '4': 'addS',
+    '5': 'addT',
+    '6': 'addU',
     '7': 'del'
   };
 
@@ -9909,6 +9958,11 @@ if(btnRRRemove){
       <button id="btnCloseChangelog" title="Close">✕</button>
     </header>
     <div class="cl-body">
+      <h3><span class="tag pre">PRE-RELEASE</span> v0.5.0 &mdash; Waveform-order mode keys and in-marker beat codes</h3>
+      <ul>
+        <li><b>The annotation mode number keys now follow the ECG waveform order</b>, the order in which Einthoven named the deflections, so the key is simply the position of the wave in the cardiac cycle: <b>1</b> Add P, <b>2</b> Add Q, <b>3</b> Add R, <b>4</b> Add S, <b>5</b> Add T, <b>6</b> Add U. <b>0</b> Navigate and <b>7</b> Remove nearest are unchanged, and the <i>Mode</i> selector now lists its options in the same order, so the list reads 0 to 7 from top to bottom. <b>Upgrading from v0.4.0 changes every peak-type key</b>: R moves from <b>1</b> to <b>3</b>, and P, T, U, Q and S all move too, so existing muscle memory will place the wrong peak type until it is relearned. Only the key-to-mode mapping changed &mdash; the internal mode values are untouched, so saved sessions restore exactly as before.</li>
+        <li><b>R-peaks other than Normal now carry their WFDB beat code inside the marker</b>, in small type, so an arrhythmia can be identified straight from the trace without hovering over it. The beat-type fill color is unchanged; the glyph is drawn on top of it, in black or white according to whichever reads better against that particular color, which keeps every beat color above a 4:1 contrast ratio. Lettered markers are drawn slightly larger to make room for the glyph. Normal beats deliberately stay a plain dot: they are the great majority on most records, so lettering them would bury the abnormal beats in a wall of identical letters and overlap into a smear when zoomed out. Because the glyph is the WFDB code itself, case is meaningful (<code>a</code>, <code>e</code>, <code>j</code>, <code>r</code> and <code>f</code> are different beats from <code>A</code>, <code>E</code>, <code>J</code>, <code>R</code> and <code>F</code>). The letters appear on the live chart and in the report and popup plots alike.</li>
+      </ul>
       <h3><span class="tag pre">PRE-RELEASE</span> v0.4.0 — Find-peaks height bounds, signal trimming, and clinical ECG export</h3>
       <ul>
         <li>New <b>Height</b> option for <i>Find peaks (basic)</i>, mirroring SciPy's <code>find_peaks(height=...)</code>: leave it blank for no limit, enter one number for a minimum height, or two numbers (<code>min, max</code>) for a required height range. The first number is always the minimum. Heights are compared against <i>x</i> for Maxima, the depth <i>&minus;x</i> for Minima, and <i>|x|</i> for |x| maxima. The value is saved per peak type and in sessions.</li>
@@ -9961,7 +10015,7 @@ if(btnRRRemove){
 <!-- Footer -->
 <footer id="appFooter">
   © 2026 CardioAnnotate — All rights reserved &nbsp;|&nbsp;
-  <a class="ver-link" id="verLink" title="View changelog">v0.4.0</a>
+  <a class="ver-link" id="verLink" title="View changelog">v0.5.0</a>
 </footer>
 
 <script>

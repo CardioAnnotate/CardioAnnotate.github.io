@@ -1006,12 +1006,12 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
         <li>Select an annotation <strong>Mode</strong>, with the pointer or with the number key shown beside each option (see <a href="#keyboard-shortcuts">4.2 Keyboard Shortcuts</a>):
           <ul>
             <li><strong>Navigate</strong> <kbd>0</kbd> — Pan and zoom only</li>
-            <li><strong>Add R (Normal)</strong> <kbd>1</kbd> — Click to add R-peaks (default type: Normal)</li>
-            <li><strong>Add P</strong> <kbd>2</kbd> — Click to add P-peaks</li>
-            <li><strong>Add T</strong> <kbd>3</kbd> — Click to add T-peaks</li>
-            <li><strong>Add U</strong> <kbd>4</kbd> — Click to add U-waves</li>
-            <li><strong>Add Q</strong> <kbd>5</kbd> — Click to add Q-waves</li>
-            <li><strong>Add S</strong> <kbd>6</kbd> — Click to add S-waves</li>
+            <li><strong>Add P</strong> <kbd>1</kbd> — Click to add P-peaks</li>
+            <li><strong>Add Q</strong> <kbd>2</kbd> — Click to add Q-waves</li>
+            <li><strong>Add R (Normal)</strong> <kbd>3</kbd> — Click to add R-peaks (default type: Normal)</li>
+            <li><strong>Add S</strong> <kbd>4</kbd> — Click to add S-waves</li>
+            <li><strong>Add T</strong> <kbd>5</kbd> — Click to add T-peaks</li>
+            <li><strong>Add U</strong> <kbd>6</kbd> — Click to add U-waves</li>
             <li><strong>Remove nearest</strong> <kbd>7</kbd> — Click near a peak to delete it</li>
           </ul>
         </li>
@@ -1167,6 +1167,10 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
           <li><strong style="color:#9ca3af">Gray</strong> — Unknown/unclassified</li>
         </ul>
 
+        <p>Beats other than Normal also carry their WFDB code <strong>inside the marker</strong>, in small type, so an arrhythmia can be identified straight from the trace without hovering over it. The fill color is unchanged; the letter simply sits on top of it, in black or white according to whichever reads better against that beat color. Lettered markers are drawn slightly larger than plain ones to make room for the glyph.</p>
+        <p>Normal beats stay a plain dot on purpose. They are the great majority on most records, so printing an "N" on each one would bury the abnormal beats in a wall of identical letters and overlap into a smear when zoomed out. Leaving them bare keeps the lettered markers sparse, so the abnormal beats are what catches the eye.</p>
+        <p>Because the letter is the WFDB code itself, case is meaningful: <code>a</code>, <code>e</code>, <code>j</code>, <code>r</code> and <code>f</code> are different beats from <code>A</code>, <code>E</code>, <code>J</code>, <code>R</code> and <code>F</code>. Zoom in if a glyph is ambiguous, or hover it to read the full beat name.</p>
+
         <p>The <strong>R-peaks</strong> badge in the Stats panel shows a breakdown of counts by beat type (e.g., "N:245, V:12, A:3").</p>
 
         <div class="tip">
@@ -1190,15 +1194,16 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
           </thead>
           <tbody>
             <tr><td><kbd>0</kbd></td><td>Navigate (pan and zoom only)</td></tr>
-            <tr><td><kbd>1</kbd></td><td>Add R (Normal)</td></tr>
-            <tr><td><kbd>2</kbd></td><td>Add P</td></tr>
-            <tr><td><kbd>3</kbd></td><td>Add T</td></tr>
-            <tr><td><kbd>4</kbd></td><td>Add U</td></tr>
-            <tr><td><kbd>5</kbd></td><td>Add Q</td></tr>
-            <tr><td><kbd>6</kbd></td><td>Add S</td></tr>
+            <tr><td><kbd>1</kbd></td><td>Add P</td></tr>
+            <tr><td><kbd>2</kbd></td><td>Add Q</td></tr>
+            <tr><td><kbd>3</kbd></td><td>Add R (Normal)</td></tr>
+            <tr><td><kbd>4</kbd></td><td>Add S</td></tr>
+            <tr><td><kbd>5</kbd></td><td>Add T</td></tr>
+            <tr><td><kbd>6</kbd></td><td>Add U</td></tr>
             <tr><td><kbd>7</kbd></td><td>Remove nearest</td></tr>
           </tbody>
         </table>
+        <p>The digits <kbd>1</kbd> to <kbd>6</kbd> run in ECG waveform order, the order in which Einthoven named the deflections, so the key is simply the position of the wave in the cardiac cycle: P, Q, R, S, T, U. <kbd>0</kbd> and <kbd>7</kbd> sit either side of that run for Navigate and Remove nearest. The <strong>Mode</strong> selector lists the options in the same order.</p>
         <p>Pressing a mode key is identical to changing the <strong>Mode</strong> selector by hand, and the new mode is written to the activity log. The digit is read from the physical key, so the numeric keypad works with Num Lock on or off, and keyboard layouts on which the top-row digits need <kbd>Shift</kbd> work too.</p>
 
         <h4>Undo and Redo</h4>
@@ -1259,7 +1264,7 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
           <h4>💡 Efficient Workflow</h4>
           <p>The fastest workflow keeps both hands in place — the pointer on the plot, the other hand on the keyboard:</p>
           <ol>
-            <li>Press <kbd>1</kbd> to switch to "Add R (Normal)"</li>
+            <li>Press <kbd>3</kbd> to switch to "Add R (Normal)"</li>
             <li>Click on each R-peak</li>
             <li>Immediately press a beat-label key to classify (if not normal)</li>
             <li>Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> if a click lands in the wrong place, then click again</li>
@@ -2249,7 +2254,7 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
 
       <div class="tip">
         <h4>14. Keep One Hand on the Number Keys</h4>
-        <p>When a record needs more than one peak type, press the mode number instead of returning to the <strong>Mode</strong> selector between peaks — <kbd>1</kbd> for R, <kbd>2</kbd> for P, <kbd>3</kbd> for T, <kbd>7</kbd> to remove the nearest peak. Combined with <kbd>Ctrl</kbd>+<kbd>Z</kbd> and the beat-label keys, a full pass over a segment needs no pointer travel outside the plot.</p>
+        <p>When a record needs more than one peak type, press the mode number instead of returning to the <strong>Mode</strong> selector between peaks. The digits follow the waveform: <kbd>1</kbd> P, <kbd>2</kbd> Q, <kbd>3</kbd> R, <kbd>4</kbd> S, <kbd>5</kbd> T, <kbd>6</kbd> U, with <kbd>7</kbd> to remove the nearest peak. Combined with <kbd>Ctrl</kbd>+<kbd>Z</kbd> and the beat-label keys, a full pass over a segment needs no pointer travel outside the plot.</p>
       </div>
 
       <div class="tip">
@@ -2448,7 +2453,7 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
 
   <footer>
     <p><strong>CardioAnnotate</strong> - A Toolkit for ECG Peak Labeling and Processing</p>
-    <p><button class="version-link" onclick="showChangelogModal()">Version 0.4.0</button> | 100% Client-Side Processing | Privacy-Preserving | Open Standards | WFDB Compatible</p>
+    <p><button class="version-link" onclick="showChangelogModal()">Version 0.5.0</button> | 100% Client-Side Processing | Privacy-Preserving | Open Standards | WFDB Compatible</p>
     <p style="font-size:12px; margin-top:10px;">
     This software is provided "as is", without warranties of any kind, express or implied.
   </p>
@@ -2462,6 +2467,7 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
         <button class="modal-close" onclick="closeChangelogModal()">×</button>
       </div>
       <ul class="changelog-list">
+        <li><strong>v0.5.0</strong> &mdash; Annotation mode <a href="#keyboard-shortcuts" onclick="closeChangelogModal()">number keys</a> now follow the ECG waveform order: <kbd>1</kbd> P, <kbd>2</kbd> Q, <kbd>3</kbd> R, <kbd>4</kbd> S, <kbd>5</kbd> T, <kbd>6</kbd> U, with <kbd>0</kbd> Navigate and <kbd>7</kbd> Remove nearest unchanged and the <strong>Mode</strong> selector reordered to match. Upgrading from v0.4.0 moves every peak-type key, R from <kbd>1</kbd> to <kbd>3</kbd> included. R-peaks other than Normal now show their <a href="#beat-classification" onclick="closeChangelogModal()">WFDB beat code</a> inside the marker, in black or white for contrast against the unchanged beat-type color; Normal beats stay a plain dot.</li>
         <li><strong>v0.4.0</strong> — Find Peaks <a href="#find-peaks-height" onclick="closeChangelogModal()">height bounds</a> (min, or min and max, following SciPy); <a href="#trimming" onclick="closeChangelogModal()">signal trimming</a> by start/end range or visible window, with one-step Undo trim; 50-step <a href="#peak-undo-redo" onclick="closeChangelogModal()">undo and redo</a> over manual annotation edits as well as Detect &amp; assign, Snap/Adjust and Clear peaks, with <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>; <a href="#keyboard-shortcuts" onclick="closeChangelogModal()">number-key shortcuts</a> for the annotation mode; <a href="#hover-boxes" onclick="closeChangelogModal()">checkboxes</a> to turn the chart's coordinate and annotation hover boxes on or off; trim offset stored in NPZ bundles and sessions; <a href="#ecg-export" onclick="closeChangelogModal()">clinical ECG export</a> — the record printed on a standard ECG grid at a calibrated paper speed and gain (25 mm/s and 10 mm/mV by default, 12.5–50 mm/s and 2.5–20 mm/mV available), measurable directly off the page and saved as a PDF through the browser print dialog, with twelve-lead records recognized from their channel names and laid out 3 &times; 4 with a rhythm strip or 6 &times; 2, any record printable as stacked leads or continuous rhythm strips, and optional calibration pulse, record header, measurement block and annotation overlays on A4 or Letter.</li>
         <li><strong>Initial Release.</strong></li>
       </ul>
