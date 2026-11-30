@@ -1222,6 +1222,20 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
         </table>
         <p>Use <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd> on macOS. These drive the same history as the toolbar buttons — see <a href="#peak-undo-redo">↶ Undo (Ctrl+Z) / ↷ Redo (Ctrl+Y)</a> for what is recorded.</p>
 
+        <h4>Plot Navigation</h4>
+        <table class="beat-type-table">
+          <thead>
+            <tr><th>Key</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><kbd>&larr;</kbd> / <kbd>&rarr;</kbd></td><td>Pan the view left or right by 10% of the visible window</td></tr>
+            <tr><td><kbd>Shift</kbd>+<kbd>&larr;</kbd> / <kbd>Shift</kbd>+<kbd>&rarr;</kbd></td><td>Pan by 50% of the visible window</td></tr>
+            <tr><td><kbd>H</kbd></td><td>Toggle the mouse drag mode between pan and box zoom</td></tr>
+          </tbody>
+        </table>
+        <p>The pan step is a proportion of what is on screen rather than a fixed time, so one press moves the same fraction of the view at every zoom level: a tenth of a 10-second window is 1 second, a tenth of a 10-minute window is 1 minute. The window keeps its exact width and stops at the start and end of the record instead of scrolling into blank space, so holding an arrow down is a safe way to sweep a recording. Panning with the keyboard moves the segment used for SQI and HRV in exactly the same way dragging the plot does.</p>
+        <p><kbd>H</kbd> switches what a mouse <em>drag</em> on the plot does: in <strong>pan</strong> mode a drag slides the trace, and in <strong>box zoom</strong> mode (the default) a drag zooms the region you draw. Clicking to add, remove or classify a peak works the same in both modes, so you can leave the plot in pan mode for a whole annotation pass. The activity log reports which mode you switched to.</p>
+
         <h4>R-Peak Beat Classification</h4>
         <p>These apply to the most recently added R-peak:</p>
         <table class="beat-type-table">
@@ -1236,7 +1250,7 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
             <tr><td><kbd>V</kbd></td><td>Classify last R-peak as PVC (Ventricular)</td></tr>
             <tr><td><kbd>A</kbd></td><td>Classify last R-peak as APC (Atrial)</td></tr>
             <tr><td><kbd>L</kbd></td><td>Classify last R-peak as LBBB</td></tr>
-            <tr><td><kbd>Shift</kbd>+<kbd>R</kbd></td><td>Classify last R-peak as RBBB</td></tr>
+            <tr><td><kbd>R</kbd> or <kbd>Shift</kbd>+<kbd>R</kbd></td><td>Classify last R-peak as RBBB</td></tr>
             <tr><td><kbd>J</kbd></td><td>Classify last R-peak as Nodal/Junctional</td></tr>
             <tr><td><kbd>B</kbd></td><td>Classify last R-peak as Bundle Branch Block</td></tr>
             <tr><td><kbd>F</kbd></td><td>Classify last R-peak as Fusion</td></tr>
@@ -1254,6 +1268,7 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
             <li>They stay live while a <strong>checkbox, radio button, slider, file picker or button</strong> has focus — clicking one of those does not switch the shortcuts off.</li>
             <li>The <strong>mode keys</strong> also work while the <strong>Mode</strong> selector itself has focus, which is where the pointer leaves it after you pick a mode by hand. They are ignored while a different dropdown has focus, because some of those (<strong>Notch</strong>, <strong>Mains</strong>, <strong>±</strong> width) have options beginning with a digit, where typing one is that dropdown's own shortcut.</li>
             <li>The <strong>beat-label letters</strong> also work while the <strong>Mode</strong> selector has focus, for the same reason as the mode keys. They are ignored while a different dropdown has focus, because letters drive that dropdown's own option type-ahead.</li>
+            <li>The <strong>pan keys</strong> (<kbd>&larr;</kbd>, <kbd>&rarr;</kbd>, <kbd>H</kbd>) follow the same rule: they work while the <strong>Mode</strong> selector has focus and are ignored while a different dropdown has focus, where arrow keys legitimately move through the options. Elsewhere the arrows are taken by the plot rather than scrolling the page.</li>
             <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> work from any dropdown, checkbox or button.</li>
             <li>Apart from the undo and redo combinations, no shortcut fires while <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> or <kbd>Alt</kbd> is held, so browser and system accelerators such as <kbd>Ctrl</kbd>+<kbd>S</kbd> and <kbd>Ctrl</kbd>+<kbd>A</kbd> are left alone.</li>
           </ul>
@@ -2258,6 +2273,11 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
       </div>
 
       <div class="tip">
+        <h4>17. Sweep a Record With the Arrow Keys</h4>
+        <p>Zoom to the window size you want to work at, then step through the recording with <kbd>&rarr;</kbd> rather than re-zooming: the window keeps its width, so every screen is directly comparable to the last, and the SQI and HRV panels follow the new segment automatically. <kbd>Shift</kbd>+<kbd>&rarr;</kbd> covers ground faster when you are skimming for artifacts. Because the pan step is a proportion of the view, the same two keys work whether you are inspecting individual complexes or scanning minutes at a time.</p>
+      </div>
+
+      <div class="tip">
         <h4>16. Check the Calibration Before Measuring a Printout</h4>
         <p>When an exported ECG will actually be measured, confirm the print came out to scale before reaching for the calipers: a large square should measure exactly 5 mm with a ruler, and the calibration pulse should stand exactly as tall as the gain printed in the footer (10 mm at 10 mm/mV). If either is short, the print dialog scaled the page &mdash; set Scale to 100% and Margins to None and print again.</p>
       </div>
@@ -2395,6 +2415,21 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
         <p><strong>Solution:</strong> Both open a new window, so a pop-up blocker will stop them. Allow pop-ups for this page in the browser's address bar, then click the button again.</p>
       </div>
 
+      <div class="feature">
+        <h4>Issue: The arrow keys scroll the page instead of panning the plot</h4>
+        <p><strong>Solution:</strong> The cursor is in a text or number field, where the arrows belong to that field, or a dropdown other than <strong>Mode</strong> has focus, where they move through its options. Click once on the plot and try again. The arrows are also left to the browser while <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> or <kbd>Alt</kbd> is held, so <kbd>Alt</kbd>+<kbd>&larr;</kbd> still navigates back.</p>
+      </div>
+
+      <div class="feature">
+        <h4>Issue: The arrow keys do nothing on the plot</h4>
+        <p><strong>Solution:</strong> Panning only has an effect when you are zoomed in. If the whole record is on screen there is nowhere to pan to, and the keys are deliberately inert. The same applies at either end of the recording, where the window stops rather than scrolling past the data.</p>
+      </div>
+
+      <div class="feature">
+        <h4>Issue: Dragging on the plot zooms when I wanted to move the trace</h4>
+        <p><strong>Solution:</strong> The plot is in box-zoom mode, which is the default. Press <kbd>H</kbd> to switch to pan mode, and <kbd>H</kbd> again to switch back. Clicking to annotate keeps working in either mode. The drag mode is not stored in session files, so it returns to box zoom when the page is reloaded.</p>
+      </div>
+
       <h3>Performance Tips</h3>
       <ul>
         <li><strong>Large Files:</strong> For signals >1 million samples, operations may take several seconds. Be patient and watch the console log for progress.</li>
@@ -2467,7 +2502,7 @@ export.dat 16 200(0) 0 16 0 0 0 V1</pre>
         <button class="modal-close" onclick="closeChangelogModal()">×</button>
       </div>
       <ul class="changelog-list">
-        <li><strong>v0.5.0</strong> &mdash; Annotation mode <a href="#keyboard-shortcuts" onclick="closeChangelogModal()">number keys</a> now follow the ECG waveform order: <kbd>1</kbd> P, <kbd>2</kbd> Q, <kbd>3</kbd> R, <kbd>4</kbd> S, <kbd>5</kbd> T, <kbd>6</kbd> U, with <kbd>0</kbd> Navigate and <kbd>7</kbd> Remove nearest unchanged and the <strong>Mode</strong> selector reordered to match. Upgrading from v0.4.0 moves every peak-type key, R from <kbd>1</kbd> to <kbd>3</kbd> included. R-peaks other than Normal now show their <a href="#beat-classification" onclick="closeChangelogModal()">WFDB beat code</a> inside the marker, in black or white for contrast against the unchanged beat-type color; Normal beats stay a plain dot. Fix: the <a href="#shortcut-focus" onclick="closeChangelogModal()">beat-label keys</a> no longer fall through to the <strong>Mode</strong> selector's option type-ahead while it has focus, where <kbd>A</kbd> cycled the Add modes, <kbd>N</kbd> switched to Navigate and <kbd>Shift</kbd>+<kbd>R</kbd> switched to Remove nearest instead of classifying.</li>
+        <li><strong>v0.5.0</strong> &mdash; Annotation mode <a href="#keyboard-shortcuts" onclick="closeChangelogModal()">number keys</a> now follow the ECG waveform order: <kbd>1</kbd> P, <kbd>2</kbd> Q, <kbd>3</kbd> R, <kbd>4</kbd> S, <kbd>5</kbd> T, <kbd>6</kbd> U, with <kbd>0</kbd> Navigate and <kbd>7</kbd> Remove nearest unchanged and the <strong>Mode</strong> selector reordered to match. Upgrading from v0.4.0 moves every peak-type key, R from <kbd>1</kbd> to <kbd>3</kbd> included. R-peaks other than Normal now show their <a href="#beat-classification" onclick="closeChangelogModal()">WFDB beat code</a> inside the marker, in black or white for contrast against the unchanged beat-type color; Normal beats stay a plain dot. New <a href="#keyboard-shortcuts" onclick="closeChangelogModal()">plot navigation keys</a>: <kbd>&larr;</kbd> and <kbd>&rarr;</kbd> pan the view by 10% of the visible window (<kbd>Shift</kbd> for 50%), clamped to the record and preserving the window width, and <kbd>H</kbd> toggles the mouse drag mode between pan and box zoom. <kbd>R</kbd> on its own now classifies as RBBB, so it no longer needs <kbd>Shift</kbd> and matches the other beat labels. Fix: the <a href="#shortcut-focus" onclick="closeChangelogModal()">beat-label keys</a> no longer fall through to the <strong>Mode</strong> selector's option type-ahead while it has focus, where <kbd>A</kbd> cycled the Add modes, <kbd>N</kbd> switched to Navigate and <kbd>R</kbd> switched to Remove nearest instead of classifying.</li>
         <li><strong>v0.4.0</strong> — Find Peaks <a href="#find-peaks-height" onclick="closeChangelogModal()">height bounds</a> (min, or min and max, following SciPy); <a href="#trimming" onclick="closeChangelogModal()">signal trimming</a> by start/end range or visible window, with one-step Undo trim; 50-step <a href="#peak-undo-redo" onclick="closeChangelogModal()">undo and redo</a> over manual annotation edits as well as Detect &amp; assign, Snap/Adjust and Clear peaks, with <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>; <a href="#keyboard-shortcuts" onclick="closeChangelogModal()">number-key shortcuts</a> for the annotation mode; <a href="#hover-boxes" onclick="closeChangelogModal()">checkboxes</a> to turn the chart's coordinate and annotation hover boxes on or off; trim offset stored in NPZ bundles and sessions; <a href="#ecg-export" onclick="closeChangelogModal()">clinical ECG export</a> — the record printed on a standard ECG grid at a calibrated paper speed and gain (25 mm/s and 10 mm/mV by default, 12.5–50 mm/s and 2.5–20 mm/mV available), measurable directly off the page and saved as a PDF through the browser print dialog, with twelve-lead records recognized from their channel names and laid out 3 &times; 4 with a rhythm strip or 6 &times; 2, any record printable as stacked leads or continuous rhythm strips, and optional calibration pulse, record header, measurement block and annotation overlays on A4 or Letter.</li>
         <li><strong>Initial Release.</strong></li>
       </ul>

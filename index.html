@@ -518,7 +518,7 @@ function openBibWindow(key) {
             </label>
           </div>
           <div class="row" style="margin-bottom:8px;font-size:11px;color:var(--muted)">
-            Shortcuts: <b>0</b> Navigate · <b>1</b> P · <b>2</b> Q · <b>3</b> R · <b>4</b> S · <b>5</b> T · <b>6</b> U · <b>7</b> Remove nearest · <b>Ctrl+Z</b> undo · <b>Ctrl+Y</b> redo
+            Shortcuts: <b>0</b> Navigate · <b>1</b> P · <b>2</b> Q · <b>3</b> R · <b>4</b> S · <b>5</b> T · <b>6</b> U · <b>7</b> Remove nearest · <b>←/→</b> pan · <b>H</b> pan mode · <b>Ctrl+Z</b> undo · <b>Ctrl+Y</b> redo
           </div>
           <div class="row" style="margin-bottom:8px;padding:8px;background:#f9fafb;border-radius:8px">
             <div style="font-size:12px;color:#6b7280;margin-right:8px">Quick Classify R-peak:</div>
@@ -1033,6 +1033,11 @@ function openBibWindow(key) {
 <script src="https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script>
+  // Plotly's drag mode is not part of the layout this app rebuilds on each
+  // redraw, so it is tracked here and re-seeded below; otherwise every chart
+  // refresh would silently snap back to box-zoom. Declared up here so it is
+  // initialized before any draw can read it.
+  let plotDragMode = 'zoom';
   const state={ origFs:null, fs:null, origSignals:[], signals:[], nSamples:0, channelNames:[], units:[], peaks:{R:{},P:{},Q:{},S:{},T:{},U:{}}, recordBase:'', zoomState:null, annotationHistory:[], detectorSettings:null, rrQc:{mode:'abs', absMinMs:250, absMaxMs:2000, maxRelChange:0.20, compareToLastAccepted:true, gpKernel:'RQ'}, rrQcLast:{maskBad:[], rrCleanMs:[], applied:false}, xAxisUnit:'index' };
 
   // ======== X-axis unit conversion (display only; all internal storage stays in sample indices) ========
@@ -4304,6 +4309,8 @@ if(btnRRRemove){
     if(state.zoomState && state.zoomState.yaxis && state.zoomState.yaxis.range){
       layout.yaxis.range = state.zoomState.yaxis.range;
     }
+    // Preserve the pan/zoom drag mode across redraws.
+    layout.dragmode = plotDragMode;
     const config={responsive:true};
     await Plotly.react(plotDiv, traces, layout, config);
     
@@ -4572,9 +4579,9 @@ if(btnRRRemove){
     const beatTypeMap = {
       'N': 'N', 'V': 'V', 'A': 'A', 'L': 'L',
       'J': 'J', 'B': 'B', 'F': 'F', 'E': 'E',
-      'Q': 'Q', 'S': 'S'
+      'Q': 'Q', 'S': 'S', 'R': 'R'
     };
-    const isBeatLabelKey = (key === 'R' && e.shiftKey) || !!beatTypeMap[key];
+    const isBeatLabelKey = !!beatTypeMap[key];
 
     // Swallow the key whenever the Mode selector holds focus, even if there is
     // no R-peak to classify yet. Otherwise an unhandled letter still reaches the
@@ -4582,17 +4589,9 @@ if(btnRRRemove){
     // the failure this exception exists to prevent.
     if(isBeatLabelKey && e.target === selMode) e.preventDefault();
     
-    // Special case: Shift+R for RBBB (otherwise R would reload page or other actions)
-    if(key === 'R' && e.shiftKey){
-      e.preventDefault();
-      if(lastAddedRPeak){
-        classifyRPeak(lastAddedRPeak.channel, lastAddedRPeak.index, 'R');
-        const lastInfo = document.getElementById('lastRPeakInfo');
-        if(lastInfo) lastInfo.textContent = `Last: R@${lastAddedRPeak.index} [R]`;
-      }
-      return;
-    }
-    
+    // R needs no special case: 'R' is in the map above and e.key is uppercased
+    // before the lookup, so Shift+R and a plain R both classify as RBBB.
+    // Ctrl/Cmd+R still reloads, because this handler rejects those modifiers.
     if(beatTypeMap[key] && lastAddedRPeak){
       e.preventDefault();
       const beatType = beatTypeMap[key];
@@ -4929,6 +4928,86 @@ if(btnRRRemove){
     if(m) return m[1];
     return /^[0-9]$/.test(e.key || '') ? e.key : null;
   }
+
+
+  // ======== Keyboard plot navigation ========
+
+  function setPlotDragMode(mode){
+    plotDragMode = (mode === 'pan') ? 'pan' : 'zoom';
+    if(plotDiv && plotDiv.data) Plotly.relayout(plotDiv, {dragmode: plotDragMode});
+    return plotDragMode;
+  }
+
+  function togglePlotDragMode(){
+    const mode = setPlotDragMode(plotDragMode === 'pan' ? 'zoom' : 'pan');
+    log(mode === 'pan' ? 'Drag mode: pan \u2014 drag to move the trace, H to return to box zoom'
+                       : 'Drag mode: box zoom \u2014 drag to zoom a region, H to pan', 'info');
+  }
+
+  // Shifts the visible window by a fraction of its own width, so one press
+  // covers the same proportion of the screen whether five seconds or five
+  // minutes are on show. Positive moves right, later into the record.
+  //
+  // Works in display units, because that is what zoomState and the Plotly axis
+  // both hold, which keeps this correct under every x-axis unit without
+  // converting. The window width is preserved exactly and the result is clamped
+  // to the record, so panning stops at the ends instead of scrolling into blank
+  // space. Returns false when nothing moved.
+  function panVisibleWindow(fraction){
+    if(!state.nSamples || !plotDiv || !plotDiv.data) return false;
+    const fullLo = idxToDisplayX(0);
+    const fullHi = idxToDisplayX(state.nSamples - 1);
+    let r0 = fullLo, r1 = fullHi;
+    const z = state.zoomState && state.zoomState.xaxis && state.zoomState.xaxis.range;
+    if(Array.isArray(z) && z.length === 2 && isFinite(z[0]) && isFinite(z[1])){
+      r0 = Math.min(z[0], z[1]);
+      r1 = Math.max(z[0], z[1]);
+    }
+    const width = r1 - r0;
+    if(!(width > 0)) return false;
+    // The whole record is already on screen, so there is nowhere to pan.
+    if(r0 <= fullLo && r1 >= fullHi) return false;
+
+    let n0 = r0 + width * fraction;
+    let n1 = n0 + width;
+    if(n0 < fullLo){ n0 = fullLo; n1 = fullLo + width; }
+    if(n1 > fullHi){ n1 = fullHi; n0 = fullHi - width; }
+    if(n0 < fullLo) n0 = fullLo;                 // window wider than the record
+    if(Math.abs(n0 - r0) < 1e-9) return false;   // already hard against an edge
+
+    Plotly.relayout(plotDiv, {'xaxis.range': [n0, n1]});
+    return true;
+  }
+
+  const PAN_STEP_FRACTION = 0.10;        // one arrow press moves a tenth of the window
+  const PAN_STEP_FRACTION_SHIFT = 0.50;  // Shift+arrow moves half of it
+
+  document.addEventListener('keydown', (e)=>{
+    if(_isTextEntryTarget(e.target)) return;
+    // Ctrl/Cmd/Alt belong to the browser and the OS: Alt+Left is Back, and
+    // Cmd+Left is Home on macOS. Shift is ours, for the larger pan step.
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const key = e.key;
+    const isPan = (key === 'ArrowLeft' || key === 'ArrowRight');
+    const isDragToggle = (key === 'h' || key === 'H');
+    if(!isPan && !isDragToggle) return;
+
+    // Same carve-out as the mode and beat-label keys. Another dropdown keeps its
+    // native arrow behavior, where arrows legitimately walk its options, but the
+    // Mode selector must not consume these: arrows there would change the
+    // annotation mode, and that selector holds focus for a whole annotation pass.
+    // Swallowed unconditionally on it, even when the pan itself is a no-op, so a
+    // key press at the end of the record can never fall through and switch mode.
+    const selModeEl = document.getElementById('selMode');
+    if(e.target && e.target.tagName === 'SELECT' && e.target !== selModeEl) return;
+    e.preventDefault();   // also stops the arrow keys scrolling the page
+
+    if(isDragToggle){ togglePlotDragMode(); return; }
+    const frac = (e.shiftKey ? PAN_STEP_FRACTION_SHIFT : PAN_STEP_FRACTION)
+               * (key === 'ArrowLeft' ? -1 : 1);
+    panVisibleWindow(frac);
+  });
 
   document.addEventListener('keydown', (e)=>{
     // Typing in a text field keeps the browser's own undo stack.
@@ -9979,6 +10058,8 @@ if(btnRRRemove){
         <li><b>The annotation mode number keys now follow the ECG waveform order</b>, the order in which Einthoven named the deflections, so the key is simply the position of the wave in the cardiac cycle: <b>1</b> Add P, <b>2</b> Add Q, <b>3</b> Add R, <b>4</b> Add S, <b>5</b> Add T, <b>6</b> Add U. <b>0</b> Navigate and <b>7</b> Remove nearest are unchanged, and the <i>Mode</i> selector now lists its options in the same order, so the list reads 0 to 7 from top to bottom. <b>Upgrading from v0.4.0 changes every peak-type key</b>: R moves from <b>1</b> to <b>3</b>, and P, T, U, Q and S all move too, so existing muscle memory will place the wrong peak type until it is relearned. Only the key-to-mode mapping changed &mdash; the internal mode values are untouched, so saved sessions restore exactly as before.</li>
         <li><b>R-peaks other than Normal now carry their WFDB beat code inside the marker</b>, in small type, so an arrhythmia can be identified straight from the trace without hovering over it. The beat-type fill color is unchanged; the glyph is drawn on top of it, in black or white according to whichever reads better against that particular color, which keeps every beat color above a 4:1 contrast ratio. Lettered markers are drawn slightly larger to make room for the glyph. Normal beats deliberately stay a plain dot: they are the great majority on most records, so lettering them would bury the abnormal beats in a wall of identical letters and overlap into a smear when zoomed out. Because the glyph is the WFDB code itself, case is meaningful (<code>a</code>, <code>e</code>, <code>j</code>, <code>r</code> and <code>f</code> are different beats from <code>A</code>, <code>E</code>, <code>J</code>, <code>R</code> and <code>F</code>). The letters appear on the live chart and in the report and popup plots alike.</li>
         <li><b>Fix: the beat-label keys no longer change the annotation mode.</b> While the <i>Mode</i> selector held keyboard focus &mdash; which it does for a whole annotation pass, since picking a mode with the pointer leaves focus on it and clicking the trace does not reliably move it away &mdash; every beat-label letter fell through to the selector's native option type-ahead instead of classifying. Because each option label begins with a letter a beat label also uses, <b>A</b> cycled through Add P/Q/R/S/T/U, <b>N</b> switched to Navigate and <b>Shift+R</b> switched to Remove nearest, while V, L, J, B, F, E, Q and S matched no option and silently did nothing. The beat labels now take precedence while the <i>Mode</i> selector has focus, matching the behavior the digit shortcuts already had, and are swallowed there even when no R-peak is waiting to be classified. Every other dropdown keeps its type-ahead.</li>
+        <li><b>New plot navigation keys.</b> <b>&larr;</b> and <b>&rarr;</b> pan the visible window left and right by 10% of its own width, or 50% with <b>Shift</b> held. The step is a proportion of what is on screen rather than a fixed time, so one press moves the same fraction of the view at any zoom level; the window keeps its exact width and stops at each end of the record instead of scrolling into blank space, and the segment used for SQI and HRV follows along exactly as it does when the plot is dragged. <b>H</b> toggles what a mouse drag does between <i>pan</i> and the default <i>box zoom</i>, and the chosen mode now survives a chart redraw. Clicking to add, remove or classify a peak works the same in either mode. All three keys follow the <i>Mode</i> selector carve-out above, so they can never change the annotation mode by falling through to its option handling.</li>
+        <li><b>R on its own now classifies as RBBB</b>, so it no longer needs <b>Shift</b> and behaves like the other ten beat labels; <b>Shift+R</b> still works. The old special case existed to avoid an imagined conflict with the browser reload shortcut, which is <b>Ctrl/Cmd+R</b> and was already excluded, and leaving plain R unbound meant it fell through to the <i>Mode</i> selector and silently switched to Remove nearest.</li>
       </ul>
       <h3><span class="tag pre">PRE-RELEASE</span> v0.4.0 — Find-peaks height bounds, signal trimming, and clinical ECG export</h3>
       <ul>
