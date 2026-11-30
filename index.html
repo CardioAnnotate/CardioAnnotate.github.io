@@ -4548,12 +4548,21 @@ if(btnRRRemove){
   
   // Keyboard shortcuts for classification
   document.addEventListener('keydown', (e)=>{
-    // Not while typing. A focused <select> is also skipped, because letters
-    // there drive its own option type-ahead; _isTextEntryTarget deliberately
-    // does not count checkboxes, radios, sliders or file pickers, so these keys
-    // keep working after a click on one of those.
+    // Not while typing. _isTextEntryTarget deliberately does not count
+    // checkboxes, radios, sliders or file pickers, so these keys keep working
+    // after a click on one of those.
     if(_isTextEntryTarget(e.target)) return;
-    if(e.target && e.target.tagName === 'SELECT') return;
+    // A focused <select> normally keeps its own option type-ahead, but the Mode
+    // selector is the exception, exactly as for the digit shortcuts. Picking a
+    // mode with the pointer leaves focus on it and clicking the trace does not
+    // reliably move focus away, so the selector can hold focus through a whole
+    // annotation pass. Letting type-ahead win there is actively wrong, because
+    // every option label begins with a letter that is also a beat label: 'A'
+    // cycles Add P/Q/R/S/T/U, 'N' jumps to Navigate and Shift+R jumps to Remove
+    // nearest, while the other labels match no option and silently fail to
+    // classify. Every other dropdown keeps type-ahead, where it is useful.
+    const selMode = document.getElementById('selMode');
+    if(e.target && e.target.tagName === 'SELECT' && e.target !== selMode) return;
     // Never read a browser/OS accelerator as a beat label: Ctrl+S, Ctrl+A,
     // Ctrl+Z and friends must not classify a peak as a side effect. Shift is
     // deliberately allowed, since Shift+R is the RBBB shortcut below.
@@ -4565,6 +4574,13 @@ if(btnRRRemove){
       'J': 'J', 'B': 'B', 'F': 'F', 'E': 'E',
       'Q': 'Q', 'S': 'S'
     };
+    const isBeatLabelKey = (key === 'R' && e.shiftKey) || !!beatTypeMap[key];
+
+    // Swallow the key whenever the Mode selector holds focus, even if there is
+    // no R-peak to classify yet. Otherwise an unhandled letter still reaches the
+    // selector's type-ahead and silently changes the annotation mode, which is
+    // the failure this exception exists to prevent.
+    if(isBeatLabelKey && e.target === selMode) e.preventDefault();
     
     // Special case: Shift+R for RBBB (otherwise R would reload page or other actions)
     if(key === 'R' && e.shiftKey){
@@ -9962,6 +9978,7 @@ if(btnRRRemove){
       <ul>
         <li><b>The annotation mode number keys now follow the ECG waveform order</b>, the order in which Einthoven named the deflections, so the key is simply the position of the wave in the cardiac cycle: <b>1</b> Add P, <b>2</b> Add Q, <b>3</b> Add R, <b>4</b> Add S, <b>5</b> Add T, <b>6</b> Add U. <b>0</b> Navigate and <b>7</b> Remove nearest are unchanged, and the <i>Mode</i> selector now lists its options in the same order, so the list reads 0 to 7 from top to bottom. <b>Upgrading from v0.4.0 changes every peak-type key</b>: R moves from <b>1</b> to <b>3</b>, and P, T, U, Q and S all move too, so existing muscle memory will place the wrong peak type until it is relearned. Only the key-to-mode mapping changed &mdash; the internal mode values are untouched, so saved sessions restore exactly as before.</li>
         <li><b>R-peaks other than Normal now carry their WFDB beat code inside the marker</b>, in small type, so an arrhythmia can be identified straight from the trace without hovering over it. The beat-type fill color is unchanged; the glyph is drawn on top of it, in black or white according to whichever reads better against that particular color, which keeps every beat color above a 4:1 contrast ratio. Lettered markers are drawn slightly larger to make room for the glyph. Normal beats deliberately stay a plain dot: they are the great majority on most records, so lettering them would bury the abnormal beats in a wall of identical letters and overlap into a smear when zoomed out. Because the glyph is the WFDB code itself, case is meaningful (<code>a</code>, <code>e</code>, <code>j</code>, <code>r</code> and <code>f</code> are different beats from <code>A</code>, <code>E</code>, <code>J</code>, <code>R</code> and <code>F</code>). The letters appear on the live chart and in the report and popup plots alike.</li>
+        <li><b>Fix: the beat-label keys no longer change the annotation mode.</b> While the <i>Mode</i> selector held keyboard focus &mdash; which it does for a whole annotation pass, since picking a mode with the pointer leaves focus on it and clicking the trace does not reliably move it away &mdash; every beat-label letter fell through to the selector's native option type-ahead instead of classifying. Because each option label begins with a letter a beat label also uses, <b>A</b> cycled through Add P/Q/R/S/T/U, <b>N</b> switched to Navigate and <b>Shift+R</b> switched to Remove nearest, while V, L, J, B, F, E, Q and S matched no option and silently did nothing. The beat labels now take precedence while the <i>Mode</i> selector has focus, matching the behavior the digit shortcuts already had, and are swallowed there even when no R-peak is waiting to be classified. Every other dropdown keeps its type-ahead.</li>
       </ul>
       <h3><span class="tag pre">PRE-RELEASE</span> v0.4.0 — Find-peaks height bounds, signal trimming, and clinical ECG export</h3>
       <ul>
